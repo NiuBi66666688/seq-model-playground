@@ -1,0 +1,165 @@
+# SequenceLab demo config.  Everything here is offline and CPU-only.
+# Entry point: python -m sequencelab.train --config configs/demo.yaml
+#
+# Hyperparameters were fixed ONCE on a holdout of the synthetic set before any
+# CV number was produced (sweep table in docs/03_实验.md).  The CV numbers that
+# follow are therefore slightly optimistic in the usual "selected a
+# hyperparameter on the same pool" way; the comparison between model families
+# is what the tables are for.
+name: demo
+out_dir: reports
+# the model every ablation is compared against (must exist in experiments:)
+reference_experiment: kmer4_logistic
+# explicit two-model contrasts, each gets its own paired bootstrap CI
+contrast_pairs:
+  - [cnn_max_mask, cnn_max_nomask]
+  - [cnn_max_mask, cnn_mean_mask]
+  - [cnn_mean_mask, cnn_mean_nomask]
+  - [kmer4_ridge, kmer4_logistic]
+
+cv:
+  n_folds: 5
+  seed: 7          # fold split seed, held FIXED across model seeds on purpose
+
+synthetic:
+  n: 1200
+  min_len: 60
+  max_len: 120
+  pos_frac: 0.5
+  mut_rate: 0.05
+  min_gap: 8
+  seed: 20240101
+  prefix: syn
+
+real:
+  path: data/real_splice_sample.csv
+  experiments: [kmer4_logistic, kmer1_logistic, cnn_max_mask]
+
+experiments:
+  # ---- baselines -----------------------------------------------------------
+  - id: kmer4_ridge
+    feature: kmer
+    model: ridge
+    k: 4
+    kmer_mode: freq
+    alpha: 1.0
+    seeds: [0, 1, 2]
+    note: 4-mer frequency + Ridge
+
+  - id: kmer4_logistic
+    feature: kmer
+    model: logistic
+    k: 4
+    kmer_mode: freq
+    C: 1.0
+    seeds: [0, 1, 2]
+    note: 4-mer frequency + Logistic (reference)
+
+  # ---- ablation: drop k>1 (bag of single nucleotides only) -----------------
+  - id: kmer1_logistic
+    feature: kmer
+    model: logistic
+    k: 1
+    kmer_mode: freq
+    C: 1.0
+    seeds: [0, 1, 2]
+    note: 1-mer only = base composition, no motif information
+
+  # ---- ablation: change k --------------------------------------------------
+  - id: kmer2_ridge
+    feature: kmer
+    model: ridge
+    k: 2
+    kmer_mode: freq
+    alpha: 1.0
+    seeds: [0]
+    note: 2-mer only, 16 features
+
+  # ---- ablation: change the k-mer encoding (counts -> presence) -----------
+  - id: kmer4_binary_ridge
+    feature: kmer
+    model: ridge
+    k: 4
+    kmer_mode: binary
+    alpha: 1.0
+    seeds: [0]
+    note: 4-mer presence instead of frequency
+
+  # ---- the CNN ------------------------------------------------------------
+  - id: cnn_max_mask
+    feature: onehot
+    model: cnn
+    pool: max
+    use_mask: true
+    filters: 16
+    kernel: 9
+    hidden: 16
+    epochs: 15
+    lr: 0.01
+    l2: 0.001
+    batch_size: 64
+    seeds: [0, 1, 2]
+    note: one-hot + masked global max pool
+
+  # ---- ablation: padding mask --------------------------------------------
+  - id: cnn_max_nomask
+    feature: onehot
+    model: cnn
+    pool: max
+    use_mask: false
+    filters: 16
+    kernel: 9
+    hidden: 16
+    epochs: 15
+    lr: 0.01
+    l2: 0.001
+    batch_size: 64
+    seeds: [0, 1, 2]
+    note: same net, pool over padding too
+
+  - id: cnn_mean_mask
+    feature: onehot
+    model: cnn
+    pool: mean
+    use_mask: true
+    filters: 16
+    kernel: 9
+    hidden: 16
+    epochs: 15
+    lr: 0.01
+    l2: 0.001
+    batch_size: 64
+    seeds: [0, 1, 2]
+    note: mean pool, padding excluded from the average
+
+  - id: cnn_mean_nomask
+    feature: onehot
+    model: cnn
+    pool: mean
+    use_mask: false
+    filters: 16
+    kernel: 9
+    hidden: 16
+    epochs: 15
+    lr: 0.01
+    l2: 0.001
+    batch_size: 64
+    seeds: [0]
+    note: mean pool over padding -> length becomes a feature
+
+  # ---- sanity control -----------------------------------------------------
+  - id: cnn_shuffled_labels
+    feature: onehot
+    model: cnn
+    pool: max
+    use_mask: true
+    filters: 16
+    kernel: 9
+    hidden: 16
+    epochs: 15
+    lr: 0.01
+    l2: 0.001
+    batch_size: 64
+    seeds: [0]
+    shuffle_labels: true
+    note: labels permuted -> AUROC must stay near 0.5

@@ -1,0 +1,15 @@
+# Runtime dependencies. Everything else is Python standard library.
+numpy>=1.24
+scikit-learn>=1.3
+
+# Optional: pandas is only used by sequencelab.parsers.records_to_frame()
+# and by nobody in the default pipeline.
+#pandas>=2.0
+
+# Optional: PyYAML makes config loading exact; a stdlib fallback parser is
+# used automatically when it is absent (tests/test_config.py asserts the two
+# produce identical dicts).
+#PyYAML>=6.0
+
+# Development only.
+pytest>=7.0
